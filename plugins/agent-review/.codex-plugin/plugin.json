@@ -1,0 +1,36 @@
+{
+  "name": "agent-review",
+  "version": "1.0.0",
+  "description": "Cross-agent code review: Claude asks Codex (or Codex asks Claude) for an independent review of the current changes and works through the findings in the same reviewer session until it approves.",
+  "author": {
+    "name": "Bret Woz",
+    "url": "https://github.com/bretwoz-maker"
+  },
+  "homepage": "https://github.com/bretwoz-maker/skills_marketplace",
+  "repository": "https://github.com/bretwoz-maker/skills_marketplace",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "review",
+    "codex",
+    "claude",
+    "second-opinion"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Agent Review",
+    "shortDescription": "Independent review by the other agent",
+    "longDescription": "Cross-agent code review: Claude asks Codex (or Codex asks Claude) for an independent review of the current changes and works through the findings in the same reviewer session until it approves.",
+    "developerName": "Bret Woz",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/bretwoz-maker/skills_marketplace",
+    "defaultPrompt": [
+      "Get an agent review of my changes",
+      "Run a cross-review of this branch"
+    ]
+  }
+}
