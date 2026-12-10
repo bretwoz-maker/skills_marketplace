@@ -1,0 +1,51 @@
+{
+  "name": "bretwoz-skills",
+  "owner": {
+    "name": "Bret Woz",
+    "url": "https://github.com/bretwoz-maker"
+  },
+  "metadata": {
+    "description": "Skills for Claude Code and Codex: cross-agent review and a common-issues checklist."
+  },
+  "plugins": [
+    {
+      "name": "agent-review",
+      "source": "./plugins/agent-review",
+      "description": "Cross-agent code review: Claude asks Codex (or Codex asks Claude) for an independent review of the current changes and works through the findings in the same reviewer session until it approves.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Bret Woz",
+        "url": "https://github.com/bretwoz-maker"
+      },
+      "license": "MIT",
+      "category": "development",
+      "keywords": [
+        "code-review",
+        "review",
+        "codex",
+        "claude",
+        "second-opinion"
+      ]
+    },
+    {
+      "name": "common-issues-check",
+      "source": "./plugins/common-issues-check",
+      "description": "Checks code against ten recurring defect patterns in small Python services and monitors: data store outages, untrusted replies, secret leaks, setup and env files, fake freshness, timeouts, error reporting, unenforced safety rules, untested row building and stale docs.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Bret Woz",
+        "url": "https://github.com/bretwoz-maker"
+      },
+      "license": "MIT",
+      "category": "development",
+      "keywords": [
+        "code-review",
+        "checklist",
+        "reliability",
+        "security",
+        "systemd",
+        "postgresql"
+      ]
+    }
+  ]
+}

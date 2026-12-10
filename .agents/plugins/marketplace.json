@@ -1,0 +1,29 @@
+{
+  "name": "bretwoz-skills",
+  "plugins": [
+    {
+      "name": "agent-review",
+      "source": {
+        "source": "local",
+        "path": "./plugins/agent-review"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Coding"
+    },
+    {
+      "name": "common-issues-check",
+      "source": {
+        "source": "local",
+        "path": "./plugins/common-issues-check"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Coding"
+    }
+  ]
+}

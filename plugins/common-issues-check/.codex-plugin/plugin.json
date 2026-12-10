@@ -1,0 +1,36 @@
+{
+  "name": "common-issues-check",
+  "version": "1.0.0",
+  "description": "Checks code against ten recurring defect patterns in small Python services and monitors: data store outages, untrusted replies, secret leaks, setup and env files, fake freshness, timeouts, error reporting, unenforced safety rules, untested row building and stale docs.",
+  "author": {
+    "name": "Bret Woz",
+    "url": "https://github.com/bretwoz-maker"
+  },
+  "homepage": "https://github.com/bretwoz-maker/skills_marketplace",
+  "repository": "https://github.com/bretwoz-maker/skills_marketplace",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "checklist",
+    "reliability",
+    "security",
+    "systemd",
+    "postgresql"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Common Issues Check",
+    "shortDescription": "Check code for ten recurring defect patterns",
+    "longDescription": "Checks code against ten recurring defect patterns in small Python services and monitors: data store outages, untrusted replies, secret leaks, setup and env files, fake freshness, timeouts, error reporting, unenforced safety rules, untested row building and stale docs.",
+    "developerName": "Bret Woz",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive"
+    ],
+    "websiteURL": "https://github.com/bretwoz-maker/skills_marketplace",
+    "defaultPrompt": [
+      "Check this change for common issues",
+      "Check this service against the common-issues checklist"
+    ]
+  }
+}
