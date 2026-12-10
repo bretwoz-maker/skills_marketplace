@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -75,6 +76,15 @@ def git(*args: str) -> str:
     return r.stdout
 
 
+def git_paths(*args: str) -> list[str]:
+    """Path names from a git command run with -z: NUL-separated, never quoted."""
+    r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True)
+    if r.returncode != 0:
+        err = os.fsdecode(r.stderr).strip()
+        raise RuntimeError(err.splitlines()[-1] if err else "git failed")
+    return [os.fsdecode(n) for n in r.stdout.split(b"\0") if n]
+
+
 def key(v: str) -> tuple[int, int, int] | None:
     m = SEMVER.match(v)
     return tuple(int(x) for x in m.groups()) if m else None
@@ -112,8 +122,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if a.base:
         try:
-            changed = git("diff", "--name-only", a.base, "--", "plugins").splitlines()
-            changed += git("ls-files", "--others", "--exclude-standard", "--", "plugins").splitlines()
+            # --no-renames: a file moved between plugins changes both of them
+            changed = git_paths("diff", "-z", "--name-only", "--no-renames", a.base,
+                                "--", "plugins")
+            changed += git_paths("ls-files", "-z", "--full-name", "--others",
+                                 "--exclude-standard", "--", "plugins")
 
             def at_base(rel: str) -> str:
                 try:

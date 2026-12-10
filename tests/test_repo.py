@@ -81,7 +81,7 @@ def test_no_skill_names_a_single_agents_tool():
 
 def test_scripts_have_the_header_and_are_executable():
     scripts = [p for p in ROOT.rglob("*.py")
-               if ".venv" not in p.parts and "tests" not in p.parts]
+               if not {".git", ".venv", "tests"} & set(p.parts)]
     assert scripts
     for p in scripts:
         lines = p.read_text().splitlines()
@@ -92,6 +92,6 @@ def test_scripts_have_the_header_and_are_executable():
 
 def test_markdown_ends_with_the_footer():
     for p in ROOT.rglob("*.md"):
-        if ".venv" in p.parts or ".pytest_cache" in p.parts:
+        if {".git", ".venv", ".pytest_cache"} & set(p.parts):
             continue
         assert p.read_text().rstrip().endswith(FOOTER), p

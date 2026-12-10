@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -64,9 +65,19 @@ def json_out(cmd: list[str]):
 class Claude:
     name = "claude"
 
+    def _marketplace(self, mp: str) -> dict | None:
+        return next((m for m in json_out(["claude", "plugin", "marketplace", "list",
+                                          "--json"]) or [] if m.get("name") == mp), None)
+
     def marketplaces(self, mp: str) -> bool:
-        return any(m.get("name") == mp
-                   for m in json_out(["claude", "plugin", "marketplace", "list", "--json"]) or [])
+        return self._marketplace(mp) is not None
+
+    def registered(self, mp: str) -> str:
+        """Where the marketplace comes from: a local path, or the remote's text."""
+        m = self._marketplace(mp) or {}
+        if m.get("source") in ("directory", "file"):
+            return m.get("path") or m.get("installLocation", "")
+        return m.get("url") or m.get("repo") or m.get("source", "")
 
     def add_marketplace(self, source: str) -> tuple[int, str]:
         return run(["claude", "plugin", "marketplace", "add", source])
@@ -95,6 +106,10 @@ class Codex:
 
     def marketplaces(self, mp: str) -> bool:
         return self._marketplace(mp) is not None
+
+    def registered(self, mp: str) -> str:
+        src = (self._marketplace(mp) or {}).get("marketplaceSource", {})
+        return src.get("source", "")
 
     def add_marketplace(self, source: str) -> tuple[int, str]:
         return run(["codex", "plugin", "marketplace", "add", source])
@@ -138,6 +153,24 @@ class _Parser(argparse.ArgumentParser):
         raise ValueError(message)
 
 
+GITHUB_FORMS = re.compile(
+    r"^(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)?"
+    r"(?P<repo>[\w.-]+/[\w.-]+?)(?:\.git)?/?(?:#.*)?$", re.IGNORECASE)
+
+
+def github_repo(source: str) -> str | None:
+    """'owner/repo' for a GitHub source in any form the CLIs report, else None."""
+    m = GITHUB_FORMS.match(source.strip())
+    return m.group("repo").lower() if m else None
+
+
+def same_source(registered: str, local: bool) -> bool:
+    """Is a registered marketplace the one this install asked for?"""
+    if local:
+        return bool(registered) and Path(registered).resolve() == ROOT
+    return github_repo(registered) == GITHUB_SOURCE.lower()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = _Parser(add_help=False)
     ap.add_argument("action", nargs="?", choices=["install", "update"])
@@ -171,7 +204,16 @@ def main(argv: list[str] | None = None) -> int:
     for cli in clis:
         try:
             if a.action == "install":
-                if not cli.marketplaces(mp):
+                if cli.marketplaces(mp):
+                    have_src = cli.registered(mp)
+                    if not same_source(have_src, a.local):
+                        want = str(ROOT) if a.local else GITHUB_SOURCE
+                        print(f"{cli.name}: marketplace {mp} is already added from "
+                              f"{have_src or 'another source'}, not {want}; remove it "
+                              f"first ({cli.name} plugin marketplace remove {mp})")
+                        status = 1
+                        continue
+                else:
                     code, out = cli.add_marketplace(str(ROOT) if a.local else GITHUB_SOURCE)
                     if code:
                         print(f"{cli.name}: adding the marketplace failed: {last_line(out)}")

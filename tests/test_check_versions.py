@@ -106,5 +106,29 @@ def test_marketplaces_listing_different_plugins_fail(market):
     assert code == 1 and "marketplaces list different plugins" in out
 
 
+def test_a_file_moved_between_plugins_changes_both(market):
+    write_json(market / ".claude-plugin/marketplace.json",
+               {"name": "mp", "plugins": [{"name": "a"}, {"name": "b"}]})
+    write_json(market / ".agents/plugins/marketplace.json",
+               {"name": "mp", "plugins": [{"name": "a"}, {"name": "b"}]})
+    set_version(market, "a", "1.0.0")
+    set_version(market, "b", "1.0.0")
+    (market / "plugins/b/skills/t").mkdir(parents=True)
+    git(market, "add", "-A")
+    git(market, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+        "commit", "-qm", "two plugins")
+    git(market, "mv", "plugins/a/skills/s/SKILL.md", "plugins/b/skills/t/SKILL.md")
+    set_version(market, "b", "1.1.0")
+    code, out = check(market, "--base", "HEAD")
+    assert code == 1 and "a: files changed since HEAD" in out
+
+
+def test_a_changed_file_with_a_non_ascii_name_counts(market):
+    (market / "plugins/a/skills/s/café.md").write_text("x\n")
+    git(market, "add", "-A")
+    code, out = check(market, "--base", "main")
+    assert code == 1 and "a: files changed" in out
+
+
 def test_a_bad_base_is_a_usage_error(market):
     assert check(market, "--base", "no-such-ref")[0] == 2

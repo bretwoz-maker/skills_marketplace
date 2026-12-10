@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -112,6 +113,29 @@ def test_changed_only_scans_the_work_tree_changes(tmp_path):
     put(tmp_path, "new.py", "requests.get(u)\n")
     code, out, _ = scan(tmp_path, "--changed", "--json")
     assert [h["path"] for h in json.loads(out)["hints"]] == ["new.py"]
+
+
+def test_changed_finds_files_whose_names_git_would_quote(tmp_path):
+    def git(*a):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t",
+                        "-c", "user.email=t@example.invalid", *a],
+                       check=True, capture_output=True)
+    put(tmp_path, "keep.txt", "x\n")
+    git("init", "-q", "-b", "main")
+    git("add", "-A")
+    git("commit", "-qm", "base")
+    put(tmp_path, "café.py", "requests.get(u)\n")
+    put(tmp_path, "tab\tname.py", "requests.get(u)\n")
+    code, out, _ = scan(tmp_path, "--changed", "--json")
+    assert sorted(h["path"] for h in json.loads(out)["hints"]) == ["café.py", "tab\tname.py"]
+
+
+def test_a_named_pipe_is_skipped_not_read(tmp_path):
+    os.mkfifo(tmp_path / "pipe.py")
+    put(tmp_path, "a.py", "requests.get(u)\n")
+    r = subprocess.run(["python3", str(SCRIPT), "--json"], cwd=tmp_path,
+                       capture_output=True, text=True, timeout=20)
+    assert [h["path"] for h in json.loads(r.stdout)["hints"]] == ["a.py"]
 
 
 @pytest.mark.parametrize("args", [["--limit", "-1"], ["--base", "main"],

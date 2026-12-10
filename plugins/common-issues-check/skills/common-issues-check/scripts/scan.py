@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
@@ -216,8 +217,9 @@ def scan_file(path: Path, rel: str) -> list[Hint]:
     if kind is None:
         return []
     try:
-        if path.stat().st_size > MAX_FILE_BYTES:
-            return []
+        st = path.stat()
+        if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_FILE_BYTES:
+            return []                      # a pipe or device would block the read
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []
@@ -245,16 +247,19 @@ def walk(paths: list[Path]) -> list[Path]:
 
 def changed_files(base: str | None) -> list[Path]:
     def git(*args: str) -> list[str]:
-        r = subprocess.run(["git", *args], capture_output=True, text=True)
+        r = subprocess.run(["git", *args], capture_output=True)
         if r.returncode != 0:
-            raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip()
-                               else "git failed")
-        return [ln for ln in r.stdout.splitlines() if ln]
-    top = Path(git("rev-parse", "--show-toplevel")[0])
-    names = set(git("diff", "--name-only", "--diff-filter=d", base or "HEAD"))
-    names |= set(git("ls-files", "--others", "--exclude-standard", "--full-name"))
+            err = os.fsdecode(r.stderr).strip()
+            raise RuntimeError(err.splitlines()[-1] if err else "git failed")
+        # -z: NUL-separated, never quoted, so any file name comes through intact
+        return [os.fsdecode(n) for n in r.stdout.split(b"\0") if n]
+    top = Path(git("rev-parse", "--show-toplevel")[0].rstrip("\n"))
+    names = set(git("diff", "-z", "--name-only", "--no-renames", "--diff-filter=d",
+                    base or "HEAD"))
+    names |= set(git("ls-files", "-z", "--others", "--exclude-standard", "--full-name"))
     if base is None:
-        names |= set(git("diff", "--name-only", "--diff-filter=d", "--cached"))
+        names |= set(git("diff", "-z", "--name-only", "--no-renames", "--diff-filter=d",
+                         "--cached"))
     return [top / n for n in sorted(names) if (top / n).is_file()]
 
 

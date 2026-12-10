@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -15,6 +16,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "plugins.py"
+spec = importlib.util.spec_from_file_location("plugins", SCRIPT)
+plugins = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(plugins)
 MP = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())["name"]
 NAMES = [p["name"] for p in json.loads((ROOT / ".claude-plugin" / "marketplace.json")
                                        .read_text())["plugins"]]
@@ -31,13 +35,16 @@ mp = os.environ["STUB_MP"]; root = os.environ["STUB_ROOT"]
 def save(): json.dump(st, open(path, "w"))
 if a[:3] == ["plugin", "marketplace", "list"]:
     if cli == "claude":
-        print(json.dumps([{"name": n} for n in st["mps"]]))
+        print(json.dumps([{"name": n, "source": "directory", "path": s}
+                          if s.startswith("/") else {"name": n, "source": "github", "repo": s}
+                          for n, s in st["mps"].items()]))
     else:
         print(json.dumps({"marketplaces": [{"name": n, "root": root,
-              "marketplaceSource": {"sourceType": t, "source": "x"}}
-              for n, t in st["mps"].items()]}))
+              "marketplaceSource": {"sourceType": "local" if s.startswith("/") else "git",
+                                    "source": s if s.startswith("/") else "https://github.com/" + s + ".git"}}
+              for n, s in st["mps"].items()]}))
 elif a[:3] == ["plugin", "marketplace", "add"]:
-    st["mps"][mp] = "local" if a[3].startswith("/") else "git"; save(); print("added")
+    st["mps"][mp] = a[3]; save(); print("added")
 elif a[:3] in (["plugin", "marketplace", "update"], ["plugin", "marketplace", "upgrade"]):
     print("refreshed")
 elif a[:2] == ["plugin", "list"]:
@@ -102,6 +109,41 @@ def test_install_twice_changes_nothing(env):
     code, out, _ = run(env, "install")
     assert code == 0 and "already installed" in out
     assert not any(" add " in l or " install " in l for l in log(env)[before:])
+
+
+def test_install_local_refuses_a_marketplace_added_from_github(env):
+    run(env, "install")
+    before = len(log(env))
+    code, out, _ = run(env, "install", "--local")
+    assert code == 1
+    assert f"claude: marketplace {MP} is already added from bretwoz-maker/skills_marketplace" in out
+    assert f"remove it first (codex plugin marketplace remove {MP})" in out
+    assert not any(" add " in l or " install " in l for l in log(env)[before:])
+
+
+def test_install_from_github_refuses_a_local_marketplace(env):
+    run(env, "install", "--local")
+    code, out, _ = run(env, "install")
+    assert code == 1 and f"is already added from {ROOT}" in out
+
+
+@pytest.mark.parametrize("source, same", [
+    ("bretwoz-maker/skills_marketplace", True),
+    ("https://github.com/bretwoz-maker/skills_marketplace.git", True),
+    ("https://github.com/bretwoz-maker/skills_marketplace", True),
+    ("https://github.com/Bretwoz-Maker/Skills_Marketplace/", True),
+    ("git@github.com:bretwoz-maker/skills_marketplace.git", True),
+    ("ssh://git@github.com/bretwoz-maker/skills_marketplace.git", True),
+    ("https://github.com/bretwoz-maker/skills_marketplace.git#main", True),
+    ("https://github.com/bretwoz-maker/skills_marketplace-fork.git", False),
+    ("https://github.com/someone/skills_marketplace.git", False),
+    ("https://example.org/bretwoz-maker/skills_marketplace.git", False),
+    ("https://github.com.evil/bretwoz-maker/skills_marketplace.git", False),
+    ("/home/u/bretwoz-maker/skills_marketplace", False),
+    ("", False),
+])
+def test_only_the_exact_github_repo_counts_as_the_github_source(source, same):
+    assert plugins.same_source(source, local=False) is same
 
 
 def test_update_reinstalls_in_codex_only_when_the_version_changed(env):
